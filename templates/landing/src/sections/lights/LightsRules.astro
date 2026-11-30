@@ -31,7 +31,7 @@ const avatar = asset(config.assets.logo);
             </li>
           )}
           {items.map((it, i) => (
-            <li class="lt-ask-pair" data-ul-ask-pair={i} data-open={i < open ? '' : undefined}>
+            <li class="lt-ask-pair" data-ul-ask-pair={i} data-open={i < open ? '' : undefined} data-demo={it.demo ? '' : undefined}>
               <p class="lt-msg is-you"><span>{it.ask}</span></p>
               <div class="lt-msg is-owl">
                 <img src={it.mood ? asset(it.mood) : avatar} alt="" width="64" height="64" loading="lazy" decoding="async" />
@@ -41,7 +41,7 @@ const avatar = asset(config.assets.logo);
           ))}
         </ol>
         <div class="lt-ask-chips" data-ul-ask-chips hidden>
-          {items.map((it, i) => <button type="button" class="lt-cap" data-ul-ask-q={i}>{it.ask}</button>)}
+          {items.map((it, i) => <button type="button" class="lt-cap" data-ul-ask-q={i} data-demo={it.demo ? '' : undefined}>{it.ask}</button>)}
         </div>
         <p class="lt-ask-done" data-ul-ask-done hidden>
           <span>{c.done || "That's everything. Now go light your house"}</span>
@@ -80,14 +80,17 @@ const avatar = asset(config.assets.logo);
     box.classList.add('is-live');
     let timer = 0;
     let busy = false;
-    const left = () => pairs.filter((p) => !p.hasAttribute('data-open'));
+    // a question about demo mode counts only while demo mode is on (/admin)
+    const usable = (p: HTMLElement) => !p.hasAttribute('data-demo') || document.documentElement.classList.contains('ul-demo');
+    const left = () => pairs.filter((p) => usable(p) && !p.hasAttribute('data-open'));
     const sync = () => {
       chips.querySelectorAll<HTMLElement>('[data-ul-ask-q]').forEach((b) => { b.hidden = pairs[Number(b.dataset.ulAskQ)].hasAttribute('data-open'); });
       const none = left().length === 0;
       chips.hidden = none; done.hidden = !none;
-      foot.hidden = !pairs.some((p) => p.hasAttribute('data-open') && !first.includes(p));
+      foot.hidden = !pairs.some((p) => usable(p) && p.hasAttribute('data-open') && !first.includes(p));
     };
     sync();
+    document.addEventListener('ul:demo', sync);
     chips.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ul-ask-q]'); if (!b || busy) return;
       const p = pairs[Number(b.dataset.ulAskQ)]; if (!p || p.hasAttribute('data-open')) return;

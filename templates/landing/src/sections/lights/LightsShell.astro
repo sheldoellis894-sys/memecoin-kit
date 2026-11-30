@@ -3,7 +3,7 @@
 // This section draws what stays in place while the page scrolls (the night sky and the top bar)
 // and sets up the shared state of the page, window.ul: storage, the holder preview, events.
 import { config, asset } from '../../lib/project';
-import { lights, houseCfg, owlImages } from '../../lib/lights';
+import { lights, houseCfg, owlImages, streetCfg } from '../../lib/lights';
 const bar = lights.bar || {};
 const nav: { id: string; label: string }[] = lights.nav || [];
 // X and Telegram in the top bar: round buttons. Links come from project.config.json → "links"; an empty link is shown
@@ -17,6 +17,10 @@ const social = bar.social === false ? [] : [
 const sparks = lights.sparks !== false;
 // "Find the owl": once a day the sleeping owl hides somewhere on the page; config "house.hide": false turns it off
 const hc: Record<string, any> = (houseCfg as any).hide || {};
+// Demo mode (the "Holder preview" switch) is off until the moderator turns it on in /admin; the page asks the street
+// function for the setting (GET /api/street?settings). No street function: demo mode stays off.
+const fns: string[] = config.server?.functions || [];
+const settingsUrl = fns.includes('street') && streetCfg.enabled !== false ? `${streetCfg.endpoint || '/api/street'}?settings` : '';
 const hide = (houseCfg as any).hide !== false && owlImages.sleep
   ? JSON.stringify({ img: owlImages.sleep, fly: owlImages.fly || owlImages.sleep, label: hc.label || 'A sleeping owl. Wake him up', file: config.ticker.toLowerCase() }) : '';
 ---
@@ -25,7 +29,7 @@ const hide = (houseCfg as any).hide !== false && owlImages.sleep
 {owlImages.fly && lights.secret !== false && <template data-ul-secret={JSON.stringify({ img: owlImages.fly, word: lights.secretWord || config.ticker, file: config.ticker.toLowerCase() })}></template>}
 {sparks && <canvas class="lt-sparks" data-ul-sparks aria-hidden="true"></canvas>}
 <div class="lt-sky" aria-hidden="true"><i class="lt-stars"></i><i class="lt-stars lt-stars-b"></i><i class="lt-moon"></i></div>
-<header class="lt-bar" data-ul-shell>
+<header class="lt-bar" data-ul-shell data-ul-settings={settingsUrl || undefined}>
   <a href="#home" class="lt-brand" aria-label={config.name}>
     <img src={asset(config.assets.logo)} alt="" width="40" height="40" />
     <span class="font-heading">{config.shortName || config.name}</span>
@@ -75,6 +79,11 @@ const hide = (houseCfg as any).hide !== false && owlImages.sleep
     if (t && t.matches('[data-ul-holder]')) ul.setHolder(t.checked);
   });
   ul.on('ul:holder', ({ on }: { on: boolean }) => document.querySelectorAll<HTMLInputElement>('[data-ul-holder]').forEach((b) => { b.checked = on; }));
+  // Demo mode: the "Holder preview" switches show only when the moderator turned demo mode on in /admin
+  ul.demo = false;
+  ul.setDemo = (on: boolean) => { ul.demo = on; root.classList.toggle('ul-demo', on); if (!on) ul.setHolder(false); fire('ul:demo', { on }); };
+  const settingsUrl = document.querySelector<HTMLElement>('[data-ul-settings]')?.dataset.ulSettings;
+  if (settingsUrl) fetch(settingsUrl, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((s: any) => ul.setDemo(s?.demo === true)).catch(() => {});
 
   // The chip in the bar shows the night of the visitor's house (set by the house section)
   const chip = document.querySelector<HTMLElement>('[data-ul-chip-text]');

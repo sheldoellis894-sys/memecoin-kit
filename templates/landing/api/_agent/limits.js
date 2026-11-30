@@ -22,7 +22,12 @@ function memGet(key, now) {
 function memRoom(now) {
   if (mem.size < MEM_KEYS) return;
   for (const [k, x] of mem) if (x.until && x.until <= now) mem.delete(k);
-  if (mem.size >= MEM_KEYS) mem.clear();   // thousands of fresh keys at once: start again rather than grow without end
+  if (mem.size < MEM_KEYS) return;
+  // still full (thousands of fresh keys at once): the oldest keys go first and the counters of wrong admin passwords
+  // last, so a flood of other requests never wipes the wait of an address that was guessing the password
+  const target = Math.floor(MEM_KEYS * 0.9);
+  for (const k of mem.keys()) { if (mem.size <= target) break; if (!k.includes(':adm-')) mem.delete(k); }
+  for (const k of mem.keys()) { if (mem.size <= target) break; mem.delete(k); }
 }
 
 const redisOf = (env) => {

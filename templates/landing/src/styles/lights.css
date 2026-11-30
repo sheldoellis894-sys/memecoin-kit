@@ -1156,3 +1156,6 @@ html.decor-truck .lt-buy-sec.is-lit .lt-big-diya::before { opacity: 1; scale: 1.
 @media (min-width: 900px) { .lt-hero-art { width: min(100%, 520px, calc((100svh - var(--lt-bar-h) - 200px) * .8)); } }
 .lt-footer-tag { text-wrap: balance; }
 html.decor-truck .lt-buy-sec.is-lit [data-ul-diya-hint] { margin-top: 18px; }
+
+/* demo mode: the "Holder preview" switches and the chat question about them show only when /admin turned it on */
+html:not(.ul-demo) .lt-demo-only, html:not(.ul-demo) [data-demo] { display: none !important; }

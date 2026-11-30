@@ -99,7 +99,7 @@ const data = JSON.stringify({
           <button type="button" class="lt-btn lt-btn-small lt-btn-ghost lt-btn-quiet" data-ul-clear>{l.clear || 'Start over'}</button>
         </div>
         <p class="lt-note" data-ul-pnote aria-live="polite">{l.privacy || 'Your picture stays on your phone. Nothing is uploaded.'}</p>
-        <label class="lt-switch">
+        <label class="lt-switch lt-demo-only">
           <input type="checkbox" role="switch" data-ul-holder />
           <span class="lt-switch-track" aria-hidden="true"><i></i></span>
           <span>{l.holder || 'Holder preview: golden lights, no watermark'}</span>
@@ -339,7 +339,7 @@ const data = JSON.stringify({
     list.addEventListener('click', async (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]'); if (!b) return;
       const k = kinds.find((x) => x.id === b.dataset.kind)!;
-      if (k.holder && !ul.holder) { say(L.holderOnly || 'Golden lights are for holders. Turn on the holder preview.'); return; }
+      if (k.holder && !ul.holder) { say(ul.demo ? L.holderOnly || 'Golden lights are for holders. Turn on the holder preview.' : L.holderOnlyOff || 'Golden lights are for holders'); return; }
       try { await add(k); say(L.added || 'Drag it into place. Tap the picture away from it to let go.'); } catch { say(L.loadFail || 'This light did not load.'); }
     });
     size.addEventListener('input', () => { if (cur) { cur.s = Number(size.value) / 100; render(); owlCheck(); } });

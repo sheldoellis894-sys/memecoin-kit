@@ -173,7 +173,7 @@ const iv: Record<string, string> = c.invite || {};
               </div>
               <p class="lt-note" data-ul-invite-msg aria-live="polite"></p>
             </div>
-            <div class="lt-holder">
+            <div class="lt-holder lt-demo-only">
               <label class="lt-switch">
                 <input type="checkbox" role="switch" data-ul-holder />
                 <span class="lt-switch-track" aria-hidden="true"><i></i></span>
@@ -467,7 +467,7 @@ const iv: Record<string, string> = c.invite || {};
       if ((e.target as HTMLElement).closest('[data-ul-sack]')) { sackOpen = true; drawInv(); return; }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-item]'); if (!b) return;
       const id = b.dataset.item!, it = (K.ITEMS as any)[id];
-      if (isHolderItem(id) && !ul.holder) { say(L.holderOnly || 'Golden decorations are for holders. Turn on the holder preview below.'); return; }
+      if (isHolderItem(id) && !ul.holder) { say(ul.demo ? L.holderOnly || 'Golden decorations are for holders. Turn on the holder preview below.' : L.holderOnlyOff || 'Golden decorations are for holders'); return; }
       if (!K.isOpen(id) && !(withLent().inv[id] > 0)) { say(fill(L.locked || '{item} is not yours yet. The owl brings it: light your house every night.', { item: itemName(id) })); return; }
       if (peek) return say(L.peekLocked || 'Turn off the preview to decorate.');
       // a can of paint is used at once: the walls change colour; tapping the same can again takes the paint off

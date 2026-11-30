@@ -149,7 +149,8 @@
           "title": "The holder preview is a preview",
           "text": "The switch shows what holders could get: golden lights, no watermark. It doesn't check your wallet, and golden lights stay off the street",
           "ask": "Is the holder preview real?",
-          "mood": "stickers/ullu_laughing.png"
+          "mood": "stickers/ullu_laughing.png",
+          "demo": true
         },
         {
           "title": "Your pictures stay with you",
@@ -251,6 +252,7 @@
       "takeBack": "Take it back",
       "allPlaced": "No free {item} left. Remove one from the house first",
       "holderOnly": "Golden decorations are for holders. Turn on the holder preview below",
+      "holderOnlyOff": "Golden decorations are for holders",
       "peekLocked": "Turn off the preview to decorate",
       "statNights": "Nights lit",
       "statGifts": "Owl visits",
@@ -271,7 +273,7 @@
       "landedNote": "Seven nights in a row. He brought the whole sack: {n} gifts",
       "chip": "Night {n}/7",
       "chipFirst": "Light my house",
-      "more": "The street, the house code and holders",
+      "more": "The street and the house code",
       "streetTitle": "Put your house on the street",
       "namePlaceholder": "Name on the door",
       "post": "Put it on the street",
@@ -554,6 +556,7 @@
       "landed": "Too bright! The owl landed and put on his sunglasses",
       "added": "Drag it into place. Tap the picture away from it to let go",
       "holderOnly": "Golden lights are for holders. Turn on the holder preview",
+      "holderOnlyOff": "Golden lights are for holders",
       "loadFail": "This light did not load",
       "baseFail": "This picture did not open. Try another one",
       "notImage": "This is not a picture",

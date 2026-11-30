@@ -206,7 +206,9 @@ ${street ? `- \`STREET_SALT\` - a long random string (for example \`openssl rand
 - ` : ''}\`DATA_DIR=./data\` - the folder with the site's data${street ? ' (the street: houses, bans, the moderation log)' : ''}. Back it up; never delete it on updates
 - \`TRUST_PROXY\` - leave empty when nginx runs on the same server (as below)
 ` : ''}${functions.includes('admin') ? `
-The moderator page is \`https://your-domain.com/admin\` (password = \`ADMIN_PASSWORD\`)${functions.includes('stats') ? `: Numbers - visits, game starts, shares, saves, Buy clicks${city ? ', city map opens' : ''} and contract copies by day, with a CSV file (no cookies, no personal data)` : ''}${street ? `${functions.includes('stats') ? '; ' : ': '}Street - remove a house, ban a browser, lift a ban (the house comes back), take a run of numbers off at once (after a flood of new houses), the log of actions` : ''}. Without \`ADMIN_PASSWORD\` the page is off.
+The moderator page is \`https://your-domain.com/admin\` (password = \`ADMIN_PASSWORD\`)${functions.includes('stats') ? `: Numbers - visits, game starts, shares, saves, Buy clicks${city ? ', city map opens' : ''} and contract copies by day, with a CSV file (no cookies, no personal data)` : ''}${street ? `${functions.includes('stats') ? '; ' : ': '}Street - remove a house, ban a browser, lift a ban (the house comes back), take a run of numbers off at once (after a flood of new houses), the log of actions` : ''}; Settings - ${street ? 'demo mode on or off (the "Holder preview" switch for visitors, off at launch) and ' : ''}a new admin password. Without \`ADMIN_PASSWORD\` the page is off.
+
+Changing the password: Settings tab → "Change the admin password" (the current one, then the new one twice, 16+ characters). From then on only the new password opens the page, \`ADMIN_PASSWORD\` from \`.env\` stops working and every signed-in device is signed out. The new password is kept in \`data/\` as a hash, never as text. Forgot it? Put a new \`ADMIN_PASSWORD\` into \`.env\` and restart the service (\`sudo systemctl restart ${project}\`): the new \`ADMIN_PASSWORD\` works again.
 ` : ''}
 ## 3. Keep it running (systemd)
 

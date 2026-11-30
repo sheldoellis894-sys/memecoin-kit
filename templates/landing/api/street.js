@@ -42,6 +42,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { storeFor, storeKind, update } from './_agent/store.js';
 import { ipKey, netKey, foreignOrigin, notJson } from './_agent/ip.js';
 import { count, once, peek } from './_agent/limits.js';
+import { readSettings } from './_agent/settings.js';
 import { decodeHouse, encodeHouse, houseOfP, lightOf, cleanName, isBadText, NIGHTS, FAMILY_IDS, WISH_IDS } from '../src/lib/lights-kit.js';
 
 export const STREETS = { ullu: { keep: 2000, ticker: 'ULLU' } };   // keep = houses the street holds (the city map shows them all)
@@ -215,6 +216,8 @@ export async function handle(request, env = process.env, deps = {}) {
   const store = live ? deps.store || (await storeFor(env)) : null;
 
   if (request.method === 'GET') {
+    // the site settings the moderator switches on /admin (demo mode); a few seconds of cache, so a switch shows soon
+    if (new URL(request.url).searchParams.has('settings')) return json({ ...(await readSettings(env, store)) }, 200, { 'cache-control': 'public, max-age=0, s-maxage=10' });
     if (!live) return json({ live, houses: [], star: null, count: 0 });
     if (new URL(request.url).searchParams.has('challenge')) {
       if (!hasSalt(env)) return noSalt();

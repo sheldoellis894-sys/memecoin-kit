@@ -930,4 +930,134 @@ console.log('14 ok: hostile names: emoji, invisible and right-to-left characters
   resetLimits();
   console.log('15 ok: other sites and plain-text posts, a flood from one network, harder checks under a flood, copies of a dark house, admin sign-in, safe file writes');
 }
+// ---- 16. the admin page of 30.11: a new admin password, demo mode for the "Holder preview" switch
+{
+  const { handle: admin, resetAdminLimits } = await import(new URL('../api/admin.js', import.meta.url));
+  resetLimits(); resetAdminLimits();
+  // a store with real files by path (admin.json, settings.json and the street live side by side)
+  const files = new Map();
+  const fstore = { async read(env, p) { return files.has(p) ? files.get(p) : null; }, async write(env, p, body) { files.set(p, body); } };
+  const AENV = { ...ENV, ADMIN_PASSWORD: 'the-first-admin-password-2026' };
+  const NEW = 'a-brand-new-moderator-pass!42';
+  const areq = async (auth, body, env = AENV, ip = '7.7.7.7') => { const r = await admin(new Request('https://ullu.vercel.app/api/admin', { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: `Bearer ${auth}`, 'x-forwarded-for': ip }, body: body ? JSON.stringify(body) : undefined }), env, { now, store: fstore }); return { status: r.status, out: await r.json() }; };
+  const settingsGet = async (env = ENV) => (await (await handle(new Request('https://ullu.vercel.app/api/street?settings'), env, { now, store: fstore })).json());
+  // demo mode is off until the moderator turns it on
+  assert.deepEqual(await settingsGet(), { demo: false }, 'no settings file: demo off');
+  const login = await areq(AENV.ADMIN_PASSWORD, { action: 'login' }); assert.equal(login.status, 200);
+  const token = login.out.token;
+  assert.equal((await areq(token)).out.settings.demo, false);
+  assert.equal((await areq(token, { action: 'settings', demo: 'yes' })).status, 400, 'demo takes only true or false');
+  assert.equal((await areq('', { action: 'settings', demo: true })).status, 401, 'no password, no switch');
+  assert.equal((await areq(token, { action: 'settings', demo: true })).status, 200);
+  assert.deepEqual(await settingsGet(), { demo: true }, 'visitors get demo on');
+  assert.ok(JSON.parse(files.get('ullu/street.json')).log.some((e) => e.action === 'demo on'), 'the switch is in the log');
+  assert.equal((await areq(token, { action: 'settings', demo: false })).status, 200);
+  assert.deepEqual(await settingsGet(), { demo: false });
+  files.set('ullu/settings.json', '{broken'); assert.deepEqual(await settingsGet(), { demo: false }, 'a damaged file: demo off');
+  assert.deepEqual(await settingsGet({ ...ENV, BLOB_READ_WRITE_TOKEN: undefined }), { demo: false }, 'no store: demo off');
+  // a new password: the current one must be typed again, the new one must be strong
+  assert.equal((await areq(token, { action: 'password', current: 'wrong-wrong-wrong-wrong', next: NEW })).status, 403);
+  assert.equal((await areq(token, { action: 'password', current: AENV.ADMIN_PASSWORD, next: 'short' })).out.error, 'weak');
+  assert.equal((await areq(token, { action: 'password', current: AENV.ADMIN_PASSWORD, next: 'aaaaaaaaaaaaaaaaaaaaaa' })).out.error, 'weak');
+  assert.equal((await areq(token, { action: 'password', current: AENV.ADMIN_PASSWORD, next: AENV.ADMIN_PASSWORD })).out.error, 'same');
+  assert.equal((await areq(token, { action: 'password', current: AENV.ADMIN_PASSWORD, next: NEW })).status, 200);
+  const saved = files.get('ullu/admin.json');
+  assert.ok(!saved.includes(NEW) && !saved.includes(AENV.ADMIN_PASSWORD), 'neither password is kept as text');
+  // every sign-in has ended; ADMIN_PASSWORD no longer opens the page, the new password does
+  assert.equal((await areq(token)).status, 401, 'the old token ended');
+  assert.equal((await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, AENV, '7.7.7.8')).status, 401, 'ADMIN_PASSWORD stopped working');
+  const l2 = await areq(NEW, { action: 'login' }); assert.equal(l2.status, 200, 'the new password works');
+  assert.equal((await areq(l2.out.token)).out.settings.passwordChanged, true);
+  // a token made with a key from ADMIN_PASSWORD alone (what the old code made) is refused: knowing ADMIN_PASSWORD is not enough
+  {
+    const { createHash, createHmac } = await import('node:crypto');
+    const key = createHash('sha256').update(`admin-token|${AENV.PROJECT}|${AENV.ADMIN_PASSWORD}|`).digest();
+    const gen = JSON.parse(saved).generation, bodyT = `adm1.${(clock + 3600000).toString(36)}.${gen}`;
+    const forged = `${bodyT}.${createHmac('sha256', key).update(bodyT).digest('base64url')}`;
+    assert.equal((await areq(forged)).status, 401, 'a token signed without the new password is refused');
+  }
+  // "log out everywhere" keeps the new password
+  assert.equal((await areq(l2.out.token, { action: 'logout-all' })).status, 200);
+  assert.equal((await areq(NEW, { action: 'login' })).status, 200, 'the new password still works after logging out everywhere');
+  // forgot it: a new ADMIN_PASSWORD on the server makes the server forget the changed password
+  const RESET = { ...AENV, ADMIN_PASSWORD: 'the-owner-reset-password-2026!' };
+  assert.equal((await areq(RESET.ADMIN_PASSWORD, { action: 'login' }, RESET)).status, 200, 'a new ADMIN_PASSWORD opens the page again');
+  assert.equal((await areq(NEW, { action: 'login' }, RESET, '7.7.7.9')).status, 401, 'the forgotten password is gone');
+  // wrong current passwords count towards the wait like wrong sign-ins
+  resetAdminLimits();
+  const l3 = await areq(RESET.ADMIN_PASSWORD, { action: 'login' }, RESET);
+  let last; for (let i = 0; i < 6; i++) last = await areq(l3.out.token, { action: 'password', current: `nope-nope-nope-nope-${i}`, next: NEW }, RESET, '7.7.7.10');
+  assert.equal(last.status, 429, 'guessing the current password waits');
+  // the review of 30.11: a burst of tries sent at once waits like tries in a row (they are counted before the check)
+  resetAdminLimits();
+  const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => areq(`burst-burst-burst-${i}`, { action: 'login' }, RESET, '7.7.8.1')));
+  assert.ok(burst.filter((r) => r.status === 429).length >= 25, 'at most five of a burst are checked');
+  // ...every try of the burst counts, so the wait grows to the longest (an hour); after it only the first try of the next burst goes on
+  const later = async (auth, body) => { const r = await admin(new Request('https://ullu.vercel.app/api/admin', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${auth}`, 'x-forwarded-for': '7.7.8.1' }, body: JSON.stringify(body) }), RESET, { now: () => clock + 3601000, store: fstore }); return r.status; };
+  const burst2 = await Promise.all(Array.from({ length: 10 }, (_, i) => later(`burst-again-again-${i}`, { action: 'login' })));
+  assert.equal(burst2.filter((s) => s !== 429).length, 1, 'one try after the wait');
+  // going back to the older ADMIN_PASSWORD never brings back a password that was forgotten by a reset
+  resetAdminLimits();
+  files.delete('ullu/admin.json');
+  const tA = (await areq(AENV.ADMIN_PASSWORD, { action: 'login' })).out.token;
+  assert.equal((await areq(tA, { action: 'password', current: AENV.ADMIN_PASSWORD, next: NEW })).status, 200);
+  assert.equal((await areq(RESET.ADMIN_PASSWORD, { action: 'login' }, RESET)).status, 200, 'reset with ADMIN_PASSWORD B');
+  assert.ok(!JSON.parse(files.get('ullu/admin.json')).pass, 'the forgotten password is wiped from the file');
+  assert.equal((await areq(NEW, { action: 'login' }, AENV, '7.7.8.2')).status, 401, 'back to ADMIN_PASSWORD A: the forgotten password stays gone');
+  assert.equal((await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, AENV, '7.7.8.3')).status, 200, 'and A opens the page');
+  // two changes of the password at the same moment: one goes through, the other is told the file changed
+  resetAdminLimits();
+  files.delete('ullu/admin.json');
+  const tR = (await areq(AENV.ADMIN_PASSWORD, { action: 'login' })).out.token;
+  const both = await Promise.all([areq(tR, { action: 'password', current: AENV.ADMIN_PASSWORD, next: 'first-new-password-123456' }), areq(tR, { action: 'password', current: AENV.ADMIN_PASSWORD, next: 'second-new-password-654321' })]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], 'one change wins, the other is refused');
+  assert.equal(JSON.parse(files.get('ullu/admin.json')).generation, 1);
+  // a public Blob store would let anyone read the hash: the change is refused there
+  resetAdminLimits();
+  const PUB = { ...AENV, BLOB_ACCESS: 'public' };
+  files.delete('ullu/admin.json');
+  const tP = (await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, PUB)).out.token;
+  assert.equal((await areq(tP, { action: 'password', current: AENV.ADMIN_PASSWORD, next: NEW }, PUB)).out.error, 'public_store');
+  // the second review of 30.11
+  // a flood of fresh keys (challenges from many IPv6 /64s) does not wipe the wait of an address guessing the password
+  resetAdminLimits(); resetLimits(); files.delete('ullu/admin.json');
+  for (let i = 0; i < 6; i++) await areq(`flood-guess-guess-${i}`, { action: 'login' }, AENV, '6.6.6.7');
+  assert.equal((await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, AENV, '6.6.6.7')).status, 429);
+  for (let i = 0; i < 50500; i++) await handle(new Request('https://ullu.vercel.app/api/street?challenge=1', { headers: { 'x-forwarded-for': `2001:db8:${(i >> 16).toString(16)}:${(i & 0xffff).toString(16)}::1` } }), { ...ENV, STREET_PROOF_BITS: '8' }, { now, store: fstore });
+  assert.equal((await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, AENV, '6.6.6.7')).status, 429, 'still waits after fifty thousand other keys');
+  // wrong passwords from the /64s of one IPv6 /48 are counted together
+  resetAdminLimits();
+  for (let i = 0; i < 5; i++) assert.equal((await areq('wrong-wrong-wrong-wrong', { action: 'login' }, AENV, `2001:db8:5555:${i + 1}::1`)).status, 401);
+  assert.equal((await areq('wrong-wrong-wrong-wrong', { action: 'login' }, AENV, '2001:db8:5555:99::1')).status, 429, 'a fresh /64 of the same /48 waits too');
+  // a new ADMIN_PASSWORD wipes the changed password at the first request, even before anyone signs in
+  resetAdminLimits(); files.delete('ullu/admin.json');
+  const tW = (await areq(AENV.ADMIN_PASSWORD, { action: 'login' })).out.token;
+  assert.equal((await areq(tW, { action: 'password', current: AENV.ADMIN_PASSWORD, next: NEW })).status, 200);
+  await areq('', null, RESET);   // any request (here with no password) after the owner set a new ADMIN_PASSWORD
+  assert.ok(!JSON.parse(files.get('ullu/admin.json')).pass, 'wiped without a sign-in');
+  assert.equal((await areq(NEW, { action: 'login' }, AENV, '7.7.9.1')).status, 401, 'rolling back to the older ADMIN_PASSWORD does not bring it back');
+  // a password the browser could never send (letters outside Latin, spaces) is refused
+  resetAdminLimits(); files.delete('ullu/admin.json');
+  const tC = (await areq(AENV.ADMIN_PASSWORD, { action: 'login' })).out.token;
+  for (const bad of ['новый-пароль-модератора-2026', 'a long pass phrase with spaces']) assert.equal((await areq(tC, { action: 'password', current: AENV.ADMIN_PASSWORD, next: bad })).out.error, 'chars', bad);
+  // the third review of 30.11
+  // an old sign-in left open in a tab (an ended or out-of-date token) is not a wrong password: no wait
+  resetAdminLimits(); files.delete('ullu/admin.json');
+  for (let i = 0; i < 12; i++) assert.equal((await areq(`adm1.${(clock - 1000).toString(36)}.0.${'A'.repeat(43)}`, null, AENV, '7.7.9.2')).status, 401);
+  assert.equal((await areq(AENV.ADMIN_PASSWORD, { action: 'login' }, AENV, '7.7.9.2')).status, 200, 'old tokens did not start a wait');
+  // after a wait and a right password, new mistakes start from zero, and the next wait again lets one try in
+  {
+    resetAdminLimits();
+    const at = async (t, auth) => (await admin(new Request('https://ullu.vercel.app/api/admin', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${auth}`, 'x-forwarded-for': '7.7.9.3' }, body: '{"action":"login"}' }), AENV, { now: () => clock + t, store: fstore })).status;
+    for (let i = 0; i < 6; i++) await at(i, `round-one-wrong-${i}`);
+    assert.equal(await at(10, AENV.ADMIN_PASSWORD), 429, 'first wait');
+    assert.equal(await at(3601000, AENV.ADMIN_PASSWORD), 200, 'the right password after the wait');
+    assert.equal(await at(3602000, 'round-two-wrong-0'), 401, 'a mistake after a right sign-in is a plain mistake');
+    for (let i = 1; i < 6; i++) await at(3602000 + i, `round-two-wrong-${i}`);
+    assert.equal(await at(3602010, AENV.ADMIN_PASSWORD), 429, 'second wait');
+    assert.equal(await at(3602000 + 7202000, AENV.ADMIN_PASSWORD), 200, 'one try after the second wait too');
+  }
+  resetAdminLimits(); resetLimits();
+  console.log('16 ok: demo mode switch, a new admin password, old tokens and ADMIN_PASSWORD refused, reset by a new ADMIN_PASSWORD');
+}
 console.log('street: all ok');
