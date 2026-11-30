@@ -149,6 +149,12 @@ def image_info(files):
     return info
 
 
+def mode_for(arc):
+    # Files open on the customer's Linux server: readable by everyone, scripts also runnable. Without this the modes of
+    # the Windows folder (0700) went into the archive, and the site user of systemd could not read the code.
+    return 0o755 if arc.endswith('.sh') else 0o644
+
+
 def diff(prev_zip, files, top):
     if not prev_zip.exists():
         return None
@@ -156,8 +162,8 @@ def diff(prev_zip, files, top):
     with zipfile.ZipFile(prev_zip) as z:
         for n in z.namelist():
             if not n.endswith('/'):
-                old[n] = hashlib.md5(z.read(n)).hexdigest()
-    new = {f'{top}/{arc}': md5(src) for arc, src in files}
+                old[n] = hashlib.md5(z.read(n)).hexdigest() + oct((z.getinfo(n).external_attr >> 16) & 0o777)
+    new = {f'{top}/{arc}': md5(src) + oct(mode_for(arc)) for arc, src in files}
     added = sorted(set(new) - set(old))
     removed = sorted(set(old) - set(new))
     changed = sorted(k for k in set(new) & set(old) if new[k] != old[k])
@@ -231,7 +237,12 @@ def main(argv):
         tmp = Path(tempfile.mkdtemp()) / f'{name}.zip'
         with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
             for arc, src in files:
-                z.write(src, f'{name}/{arc}')
+                zi = zipfile.ZipInfo.from_file(src, f'{name}/{arc}')
+                zi.external_attr = (0o100000 | mode_for(arc)) << 16
+                zi.create_system = 3
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                with open(src, 'rb') as fh:
+                    z.writestr(zi, fh.read())
         with zipfile.ZipFile(tmp) as z:
             bad = z.testzip()
             if bad:
